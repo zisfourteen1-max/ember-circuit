@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Circuit — desert top-down racer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0f08; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #wrap { position: fixed; inset: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: absolute; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.7); user-select: none; pointer-events: none; }
+  #hudTop { top: 10px; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 0 16px; }
+  .panel { background: rgba(20,10,4,.62); border: 2px solid rgba(255,170,60,.55); border-radius: 10px; padding: 8px 14px; }
+  .panel .big { font-size: 30px; font-weight: 900; line-height: 1; color: #ffd23e; letter-spacing: 1px; }
+  .panel .small { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #ffb36b; }
+  #lapPanel { text-align: left; }
+  #timePanel { text-align: center; }
+  #speedPanel { text-align: right; }
+  #posPanel { margin-top: 6px; font-size: 15px; font-weight: 800; color: #fff; }
+  #posPanel .pos { font-size: 26px; color: #7dff9e; }
+  #msg { top: 38%; left: 0; right: 0; text-align: center; font-size: 64px; font-weight: 900; color: #ffd23e; letter-spacing: 4px; }
+  #submsg { top: 52%; left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 700; color: #fff; }
+  #hint { bottom: 10px; left: 12px; font-size: 13px; font-weight: 700; color: #ffe1b0; background: rgba(20,10,4,.55); padding: 6px 10px; border-radius: 8px; }
+  #minimap { position: absolute; right: 12px; bottom: 12px; border: 2px solid rgba(255,170,60,.55); border-radius: 10px; background: rgba(20,10,4,.62); }
+  #menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; background: rgba(26,12,4,.45); pointer-events: auto; }
+  #menu h1 { margin: 0; font-size: 72px; font-weight: 900; letter-spacing: 6px; color: #ffcf3d; text-shadow: 0 4px 0 #b34700, 0 8px 24px rgba(0,0,0,.8); }
+  #menu h2 { margin: 6px 0 0; font-size: 22px; font-weight: 700; color: #ffb36b; letter-spacing: 3px; }
+  #menu p { max-width: 560px; font-size: 16px; line-height: 1.5; color: #ffe9c4; }
+  #menu .keys { font-size: 14px; color: #fff; background: rgba(20,10,4,.6); border-radius: 8px; padding: 8px 14px; }
+  #startBtn, #againBtn { pointer-events: auto; cursor: pointer; margin-top: 18px; font-size: 24px; font-weight: 900; letter-spacing: 2px; color: #2a1500; background: linear-gradient(#ffd23e, #ff9a1f); border: none; border-radius: 12px; padding: 14px 42px; box-shadow: 0 5px 0 #b34700, 0 10px 24px rgba(0,0,0,.5); }
+  #startBtn:hover, #againBtn:hover { filter: brightness(1.08); }
+  #results { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; background: rgba(26,12,4,.55); pointer-events: auto; }
+  #results h1 { margin: 0; font-size: 56px; font-weight: 900; color: #7dff9e; text-shadow: 0 4px 0 #14532d, 0 8px 24px rgba(0,0,0,.8); }
+  #results table { margin-top: 14px; font-size: 20px; border-collapse: collapse; background: rgba(20,10,4,.65); border-radius: 10px; overflow: hidden; }
+  #results td { padding: 8px 22px; border-bottom: 1px solid rgba(255,170,60,.35); text-align: left; }
+  #results td:last-child { text-align: right; font-weight: 900; color: #ffd23e; }
+  #muteBtn { position: absolute; top: 112px; right: 16px; pointer-events: auto; cursor: pointer; background: rgba(20,10,4,.62); color: #fff; border: 2px solid rgba(255,170,60,.55); border-radius: 8px; padding: 6px 10px; font-weight: 800; }
+  #testout { position: absolute; left: -9999px; top: 0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720" aria-label="Ember Circuit: drive the orange solar-kite car around the desert circuit for 3 laps"></canvas>
+  <div class="hud" id="hudTop">
+    <div class="panel" id="lapPanel"><div class="small">LAP</div><div class="big" id="lapText">1 / 3</div><div id="posPanel">POS <span class="pos" id="posText">4th</span> / 4</div></div>
+    <div class="panel" id="timePanel"><div class="small">RACE TIME</div><div class="big" id="timeText">0:00.00</div><div class="small" id="bestText">BEST LAP —</div></div>
+    <div class="panel" id="speedPanel"><div class="small">SPEED</div><div class="big"><span id="speedText">0</span> <span style="font-size:16px">km/h</span></div><div class="small" id="boostText">BOOST READY</div></div>
+  </div>
+  <div class="hud" id="msg"></div>
+  <div class="hud" id="submsg"></div>
+  <div class="hud" id="hint">↑/W accelerate &nbsp; ↓/S brake &nbsp; ←/→ steer &nbsp; SPACE drift &nbsp; R restart &nbsp; P pause &nbsp; M mute</div>
+  <canvas id="minimap" width="220" height="150"></canvas>
+  <button id="muteBtn" type="button">SOUND: ON</button>
+  <div id="menu">
+    <h1>EMBER CIRCUIT</h1>
+    <h2>SOLAR-KITE DESERT GRAND PRIX</h2>
+    <p>Three laps around the Ember Ring — a hand-built desert circuit of hairpins,
+    S-curves and glowing boost pads. Brake early, drift the hairpin, ride the pads,
+    and beat the three rival kite-cars to the chequered line.</p>
+    <div class="keys">↑ / W accelerate &nbsp;·&nbsp; ↓ / S brake &nbsp;·&nbsp; ← → steer &nbsp;·&nbsp; SPACE drift &nbsp;·&nbsp; R instant restart</div>
+    <button id="startBtn" type="button">START RACE</button>
+    <p style="font-size:13px;color:#ffcf9e">3 laps · 4 cars · best lap wins the crowd</p>
+  </div>
+  <div id="results">
+    <h1 id="finishTitle">RACE COMPLETE!</h1>
+    <table>
+      <tr><td>Finish position</td><td id="resPos">1st / 4</td></tr>
+      <tr><td>Total time</td><td id="resTime">—</td></tr>
+      <tr><td>Best lap</td><td id="resBest">—</td></tr>
+      <tr><td>Top speed</td><td id="resTop">—</td></tr>
+    </table>
+    <button id="againBtn" type="button">RACE AGAIN (R)</button>
+  </div>
+  <div id="testout"></div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
